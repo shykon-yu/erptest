@@ -12,9 +12,11 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
 use App\Models\OrderExcel;
+use Gupo\BetterLaravel\Traits\InstanceMake;
 
 abstract class BaseService
 {
+    use InstanceMake;
     protected string $modelClass;
     protected string $cacheKey;
     protected int $cacheTtl = 180 * 24 * 60 * 60;

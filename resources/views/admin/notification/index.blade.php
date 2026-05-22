@@ -8,31 +8,12 @@
         </div>
 
         <div class="panel-body navbar-form">
-            <!-- 搜索栏 -->
             <form method="get" action="{{ route('admin.notifications.index') }}" id="search">
-{{--                <input type="text" name="title" placeholder="通知标题" class="form-control input-sm" value="{{ request('title') }}">--}}
-{{--                <select name="type" class="form-control input-sm" style="width: auto; display: inline-block;">--}}
-{{--                    <option value="">全部类型</option>--}}
-{{--                    <option value="inbound" {{ request('type') == 'inbound' ? 'selected' : '' }}>入库通知</option>--}}
-{{--                    <option value="order" {{ request('type') == 'order' ? 'selected' : '' }}>订单通知</option>--}}
-{{--                    <option value="system" {{ request('type') == 'system' ? 'selected' : '' }}>系统通知</option>--}}
-{{--                </select>--}}
-{{--                <select name="read_status" class="form-control input-sm" style="width: auto; display: inline-block;">--}}
-{{--                    <option value="">全部状态</option>--}}
-{{--                    <option value="0" {{ request('read_status') == '0' ? 'selected' : '' }}>未读</option>--}}
-{{--                    <option value="1" {{ request('read_status') == '1' ? 'selected' : '' }}>已读</option>--}}
-{{--                </select>--}}
-
-{{--                <button type="button" class="btn btn-info btn-sm" id="T">搜索</button>--}}
-{{--                <button type="reset" class="btn btn-info btn-sm btn-warning" id="R">重置</button>--}}
-
-                <!-- 一键已读 -->
                 <button type="button" class="btn btn-success btn-sm pull-right m-l-5" id="readAll">
                     <span class="glyphicon glyphicon-ok"></span> 全部已读
                 </button>
             </form>
 
-            <!-- 表格 -->
             <table class="table table-bordered table-hover table-striped" id="log_form">
                 <thead>
                 <tr>
@@ -73,9 +54,14 @@
                         </td>
                         <td>{{ $vo->created_at->format('Y-m-d H:i') }}</td>
                         <td>
-                            <a href="{{ route('admin.notifications.show', ['id' => $data['id'], 'type' => $data['type']]) }}" class="text-info m-r-1">
+                            <a href="javascript:;"
+                               class="text-info m-r-1 view-notification"
+                               data-id="{{ $vo->id }}"
+                               data-type="{{ $data['type'] }}"
+                               data-path="{{ $data['path'] ?? '' }}">
                                 <span class="glyphicon glyphicon-eye-open"></span> 查看
                             </a>
+
                             <a href="javascript:;" class="delete del_notification" data-id="{{ $vo->id }}">
                                 <span class="glyphicon glyphicon-remove"></span> 删除
                             </a>
@@ -86,7 +72,6 @@
                 <tfoot>
                 <tr>
                     <td colspan="9" class="text-center pagelist">
-{{--                        {{ $notifications->appends(request()->all())->links('pagination::bootstrap-4') }}--}}
                     </td>
                 </tr>
                 <tr>
@@ -103,7 +88,6 @@
 
 @section('script')
     <script>
-        // 全选/取消全选
         function checkAll() {
             let a = document.getElementById('all');
             let b = document.getElementsByName('one[]');
@@ -113,19 +97,57 @@
         }
 
         $(function(){
+            // 查看通知（标记已读 + 下载/跳转）
+            $("#notification_list").on('click', ".view-notification", function () {
+                let $this = $(this);
+                let id = $this.data("id");
+                let type = $this.data("type");
+                let path = $this.data("path");
+
+                $.ajax({
+                    url: "{{ route('admin.notifications.ajaxRead') }}",
+                    type: "POST",
+                    data: {
+                        _token: "{{ csrf_token() }}",
+                        notification_id: id
+                    },
+                    dataType: "json",
+                    success: function (res) {
+                        if (res.code === 200) {
+                            let $tr = $this.closest('tr');
+                            let $readLabel = $tr.find('.change-read');
+                            $readLabel.html('<span class="label label-default">已读</span>');
+                            $readLabel.data('read', 1);
+                            $tr.css('background', '');
+
+                            if (type === 'logistics' && path) {
+                                window.open(path, '_blank');
+                            } else {
+                                window.location.href = "{{ url('admin/notifications/show') }}/" + id;
+                            }
+                        } else {
+                            alert(res.msg || '操作失败');
+                        }
+                    },
+                    error: function () {
+                        alert('服务器异常');
+                    }
+                });
+            });
+
             // 单个删除
             $("#notification_list").on('click', ".del_notification", function(){
                 if(!confirm("确定要删除这条通知吗？")) return false;
-
                 let id = $(this).data("id");
                 let obj = $(this);
 
                 $.ajax({
-                    {{--url: "{{ route('admin.notifications.destroy', '') }}/" + id,--}}
+                    url: "{{ route('admin.notifications.destroy') }}",
                     type: "POST",
                     data: {
                         _token: "{{ csrf_token() }}",
-                        _method: "DELETE"
+                        _method: "DELETE",
+                        id: id
                     },
                     dataType: "json",
                     success: function(data){
@@ -140,43 +162,33 @@
                 });
             });
 
-            // 搜索
-            $('#T').click(function () {
-                $('#search').submit();
-            });
-
-            // 重置
-            $('#R').click(function () {
-                $('input[name="title"]').val('');
-                $('select[name="type"], select[name="read_status"]').val('');
-                $('#T').click();
-            });
-
-            // 切换已读/未读
+            // 点击状态标为已读
             $("#notification_list").on('click', ".change-read", function(){
-                let id = $(this).data("id");
-                let isRead = $(this).data("read");
-                let obj = $(this);
+                let $this = $(this);
+                let id = $this.data("id");
+                let isRead = $this.data('read');
+                if(isRead == 1) return false;
 
                 $.ajax({
-                    {{--url: "{{ route('admin.notifications.read','') }}/"+id,--}}
+                    url: "{{ route('admin.notifications.ajaxRead') }}",
                     type: "POST",
                     data: {
                         _token: "{{ csrf_token() }}",
+                        notification_id: id
                     },
                     dataType: "json",
-                    success: function(data){
-                        if(data.code === 200){
-                            obj.html('<span class="label label-default">已读</span>');
-                            obj.data('read', 1);
-                            obj.closest('tr').css('background','');
-                            alert(data.msg);
-                        }else{
-                            alert(data.msg || '操作失败');
+                    success: function (res) {
+                        if (res.code === 200) {
+                            let $tr = $this.closest('tr');
+                            $this.html('<span class="label label-default">已读</span>');
+                            $this.data('read', 1);
+                            $tr.css('background', '');
+                        } else {
+                            alert(res.msg || '操作失败');
                         }
                     },
-                    error: function(xhr){
-                        alert(xhr.responseJSON?.msg || "操作失败");
+                    error: function () {
+                        alert('服务器异常');
                     }
                 });
             });
@@ -185,7 +197,7 @@
             $('#readAll').click(function(){
                 if(!confirm("确定要将所有通知标为已读吗？")) return false;
                 $.ajax({
-                    {{--url: "{{ route('admin.notifications.read.all') }}",--}}
+                    url: "{{ route('admin.notifications.read.all') }}",
                     type: "POST",
                     data: { _token:"{{ csrf_token() }}" },
                     dataType: "json",
@@ -203,16 +215,14 @@
             $("input[name='one[]']:checked").each(function(){
                 ids.push($(this).val());
             });
-
             if(ids.length === 0){
                 alert("请选择要删除的通知！");
                 return false;
             }
-
             if(!confirm("确定要删除选中通知吗？")) return false;
 
             $.ajax({
-                {{--url: "{{ route('admin.notifications.batch.destroy') }}",--}}
+                url: "{{ route('admin.notifications.batch.destroy') }}",
                 type: "POST",
                 data: {
                     _token: "{{ csrf_token() }}",
@@ -222,9 +232,7 @@
                 dataType: "json",
                 success: function(data){
                     alert(data.msg);
-                    if(data.code === 200){
-                        window.location.reload();
-                    }
+                    if(data.code === 200) window.location.reload();
                 },
                 error: function(xhr){
                     alert(xhr.responseJSON?.msg || "批量删除失败");
@@ -238,14 +246,13 @@
             $("input[name='one[]']:checked").each(function(){
                 ids.push($(this).val());
             });
-
             if(ids.length === 0){
                 alert("请选择要标为已读的通知！");
                 return false;
             }
 
             $.ajax({
-                {{--url: "{{ route('admin.notifications.batch.read') }}",--}}
+                url: "{{ route('admin.notifications.batch.read') }}",
                 type: "POST",
                 data: {
                     _token: "{{ csrf_token() }}",
@@ -254,9 +261,7 @@
                 dataType: "json",
                 success: function(data){
                     alert(data.msg);
-                    if(data.code === 200){
-                        window.location.reload();
-                    }
+                    if(data.code === 200) window.location.reload();
                 },
                 error: function(xhr){
                     alert(xhr.responseJSON?.msg || "操作失败");

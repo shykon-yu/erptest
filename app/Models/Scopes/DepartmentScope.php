@@ -10,6 +10,10 @@ class DepartmentScope implements Scope
 {
     public function apply(Builder $builder, Model $model)
     {
+        //队列用
+        if (!Auth::check() || Auth::user() === null) {
+            return;
+        }
         if (Auth::user()->id === 1) {
             return;
         }

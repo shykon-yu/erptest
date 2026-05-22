@@ -8,12 +8,14 @@ class NotificationEnum
     public const OUTBOUND = 'outbound';
     public const ORDER    = 'order';
 
+    public const LOGISTICS = 'logistics';
     public static function map(): array
     {
         return [
             self::INBOUND  => '入库通知',
             self::OUTBOUND => '出库通知',
             self::ORDER    => '订单通知',
+            self::LOGISTICS    => '物流报表',
         ];
     }
 
@@ -33,6 +35,7 @@ class NotificationEnum
             self::INBOUND  => 'admin.inbounds.show',
             self::OUTBOUND => 'admin.outbounds.show',
             self::ORDER    => 'admin.orders.show',
+            self::LOGISTICS    => 'admin.outbounds.export',
             default        => null,
         };
     }

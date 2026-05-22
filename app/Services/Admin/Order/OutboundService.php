@@ -4,6 +4,7 @@ use App\Enums\OrderStatusEnum;
 use App\Models\GoodsSkuStock;
 use App\Models\Outbound;
 use App\Models\OutboundItem;
+use App\Models\Scopes\DepartmentScope;
 use App\Services\Admin\BaseService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -119,28 +120,21 @@ class OutboundService extends BaseService{
     //获取物流报表页面子单
     public function getLogisticsItems($params)
     {
-        $outbounds = $this->getModelClass()::query()
-            ->where('customer_id', $params['customer_id'])
-            ->where('clearance_id', $params['clearance_id'])
-            ->where('payment_id', $params['payment_id'])
-            ->where('outbound_at',$params['outbound_at'])
-            ->with('items','items.goods','items.sku','items.craftMethod','department')
+        $sortedItems = OutboundItem::query()
+            ->withoutGlobalScope(DepartmentScope::class)
+            ->whereHas('outbound',function ($q) use ($params){
+                $q->where('customer_id', $params['customer_id'])
+                    ->where('clearance_id', $params['clearance_id'])
+                    ->where('payment_id', $params['payment_id'])
+                    ->where('outbound_at',$params['outbound_at']);
+            })
+            ->with(['outbound','outbound.department','outbound.customer','outbound.clearance','outbound.payment','craftMethod',
+                'goods','sku','currency'])
+            ->orderBy('shipping_mark')
+            ->orderBy('carton_no_start')
+            ->orderBy('goods_id')
+            ->orderBy('price')
             ->get();
-        $allItems = collect();
-
-        //将子集合并
-        foreach ($outbounds as $outbound) {
-            $allItems = $allItems->merge($outbound->items);
-        }
-
-        //按照唛头 产品 价格 进行排序，方便后续做合并处理
-        $sortedItems = $allItems->sortBy([
-            ['shipping_mark','asc'],
-            ['carton_no_start', 'asc'],
-            ['goods_id', 'asc'],
-            ['price', 'asc'],
-        ])->values();
-
         $groupItems = $sortedItems->groupBy(fn($item) =>
             $item->shipping_mark.'-'.$item->carton_no_start.'-'.$item->carton_no_end.'-'.$item->goods_id.'-'.$item->price
         )->values()->map(function ($items) {
@@ -159,8 +153,13 @@ class OutboundService extends BaseService{
         return $groupItems;
     }
 
-    //通过传参过来的字段获取合并坐标
-    public function getFieldMerge($groupItems, $fields)
+    /**
+     * @param $groupItems *分组后的数据
+     * @param $fields *需要合并的字段
+     * @return array *key为合并首行，value为坐标范围
+     * 通过传参过来的字段获取合并坐标
+     */
+    public function getFieldMerge($groupItems,array $fields):array
     {
         $result = array_fill_keys($fields, []);
 
@@ -178,7 +177,12 @@ class OutboundService extends BaseService{
                     $end[$key] = $index;
                 } else {
                     if ($last[$key] !== null) {
-                        $result[$key][] = "{$start[$key]},{$end[$key]}";
+                        $result[$key][$start[$key]] = [
+                            'start' => $start[$key],
+                            'end' => $end[$key],
+                            'span' => $end[$key] - $start[$key]+1
+                        ];
+                        //$result[$key][$start[$key]] = "{$start[$key]},{$end[$key]}";
                     }
                     $start[$key] = $index;
                     $end[$key]   = $index;
@@ -187,7 +191,12 @@ class OutboundService extends BaseService{
 
                 // 最后一行
                 if ($index === $total - 1) {
-                    $result[$key][] = "{$start[$key]},{$end[$key]}";
+                    $result[$key][$start[$key]] = [
+                        'start' => $start[$key],
+                        'end' => $end[$key],
+                        'span' => $end[$key] - $start[$key]+1
+                    ];
+                    //$result[$key][$start[$key]] = "{$start[$key]},{$end[$key]}";
                 }
             }
             $index++;
@@ -196,18 +205,6 @@ class OutboundService extends BaseService{
         return $result;
     }
 
-    //获取页面渲染 Index序号=>count合并行数
-    public function getIndexRowspan($fileds)
-    {
-        return collect($fileds)->map(function ($item) {
-            return collect($item)->mapWithKeys(function ($i) {
-                $arr = explode(',', $i);
-                return [
-                    $arr[0] => $arr[1]-$arr[0]+1,
-                ];
-            });
-        })->toArray();
-    }
     //废弃逻辑，保留，方便其他业务复制
     public function _getLogisticsItems($params)
     {
@@ -319,10 +316,10 @@ class OutboundService extends BaseService{
     {
         try {
             //防止重复提交
-//            $lockKey = "outbound:submit:" . $data['outbound_code'];
-//            if (!Cache::add($lockKey, 'locked', 60)) {
-//                throw new \Exception('请勿重复提交', 429);
-//            }
+            $lockKey = "outbound:submit:" . $data['outbound_code'];
+            if (!Cache::add($lockKey, 'locked', 60)) {
+                throw new \Exception('请勿重复提交', 429);
+            }
 
             DB::beginTransaction();
             $items = $data['goods'];
@@ -474,5 +471,32 @@ class OutboundService extends BaseService{
             DB::rollBack();
             throw new \Exception('删除失败，'.$e->getMessage(), $e->getCode() ?: 500);
         }
+    }
+
+    //获取Info页面数据
+    public function getOutboundsInfoList($params)
+    {
+        $outbounds = $this->getModelClass()::query()
+                ->selectRaw('
+        outbounds.customer_id,
+        MAX(outbounds.outbound_at) as outbound_at,
+        ANY_VALUE(c.symbol) as symbol,
+        IFNULL(SUM(i.quantity), 0) as quantity,
+        IFNULL(SUM(i.amount), 0) as amount
+    ')
+                ->when(!empty($params['start_date']), function ($q) use ($params) {
+                    $q->where('outbounds.outbound_at', '>=', $params['start_date']);
+                }, function ($q) {
+                    $q->where('outbounds.outbound_at', '>=', today()->subMonths(8));
+                })
+                ->when(!empty($params['end_date']), function ($q) use ($params) {
+                    $q->where('outbounds.outbound_at', '<=', $params['end_date']);
+                })
+                ->leftJoin('outbound_items as i', 'i.outbound_id', '=', 'outbounds.id')
+                ->leftJoin('currencies as c', 'c.id', '=', 'i.currency_id')
+                ->groupBy('outbounds.customer_id')
+                ->orderBy('outbound_at', 'desc')
+                ->get();
+        return $outbounds;
     }
 }

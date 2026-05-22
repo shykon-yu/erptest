@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Admin\Order;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\OutboundRequest;
-use App\Models\Order;
+use App\Jobs\ExportLogisticsExcel;
 use App\Models\Outbound;
 use App\Services\Admin\CustomerService;
-use App\Services\Admin\Goods\GoodsService;
 use App\Services\Admin\Order\OutboundService;
 use App\Services\Admin\ViewDataService;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Excel;
+//use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\LogisticsExport;
+use Illuminate\Support\Facades\File;
 
 class OutboundController extends Controller
 {
@@ -104,18 +108,66 @@ class OutboundController extends Controller
     }
 
     //物流详情页面
-    public function logisticsShow($order_at,$customer_id,$clearance_id,$payment_id)
+    public function logisticsShow(Request $request,$outbound_at,$customer_id,$clearance_id,$payment_id)
     {
+        $this->logisticsValidate($customer_id,$clearance_id,$payment_id,$outbound_at);
         $params = [
             'customer_id' => $customer_id,
             'clearance_id' => $clearance_id,
             'payment_id' => $payment_id,
-            'outbound_at' => $order_at,
+            'outbound_at' => $outbound_at,
         ];
         $items = $this->outboundService->getLogisticsItems($params);
         $fields = ['shipping_mark_text','goods_id'];//传入需要合并的字段
-        $fieldArray = $this->outboundService->getFieldMerge($items, $fields);//获取合并字段坐标
-        $indexRowspan = $this->outboundService->getIndexRowspan($fieldArray);//转换成页面需要的序号=>合并行数
-        return view('admin.order.outbound.logistics.show', compact('items', 'indexRowspan'));
+        $indexRowspan = $this->outboundService->getFieldMerge($items, $fields);//获取合并字段坐标
+        $jsonParams = json_encode($params);
+        return view('admin.order.outbound.logistics.show', compact('items', 'indexRowspan', 'jsonParams'));
+    }
+
+    //导出表格
+    public function logisticsExcel(Request $request)
+    {
+        $jsonParams = $request->excel_params??'';
+        $params = json_decode($jsonParams);
+        $params = [
+            'customer_id' => $params->customer_id,
+            'clearance_id' => $params->clearance_id,
+            'payment_id' => $params->payment_id,
+            'outbound_at' => $params->outbound_at,
+        ];
+        $this->logisticsValidate($params['customer_id'],$params['clearance_id'],$params['payment_id'],$params['outbound_at']);
+//        $items = $this->outboundService->getLogisticsItems($params);
+//        $fields = ['shipping_mark_text','goods_id'];//传入需要合并的字段
+//        $indexRowspan = $this->outboundService->getFieldMerge($items, $fields);//获取合并字段坐标
+
+        ExportLogisticsExcel::dispatch($params, auth()->id());
+        return response()->json([
+            'code' => 200,
+            'msg' => '已提交后台生成，完成后将发送消息通知'
+        ]);
+
+        //$excel = app(Excel::class);
+//        return $excel->download(
+//            new LogisticsExport($items, $indexRowspan),
+//            "物流单_".date('YmdHis').".xlsx"
+//        );
+    }
+
+    public function logisticsValidate( $customer_id, $clearance_id, $payment_id ,$outbound_at )
+    {
+        $validator = Validator::make([
+            'outbound_at'    => $outbound_at,
+            'customer_id'    => $customer_id,
+            'clearance_id'   => $clearance_id,
+            'payment_id'     => $payment_id,
+        ], [
+            'outbound_at'    => ['required', 'date'],
+            'customer_id'    => ['required', 'integer', 'exists:customers,id'],
+            'clearance_id'   => ['required', 'integer', 'exists:clearances,id'],
+            'payment_id'     => ['required', 'integer', 'exists:payments,id'],
+        ]);
+        if ($validator->fails()) {
+            abort(403, $validator->errors()->first());
+        }
     }
 }

@@ -14,26 +14,26 @@
             {{-- 卡片1 --}}
             <div style="background:#fff; border-radius:8px; padding:20px; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
                 <div style="font-size:14px; color:#666; margin-bottom:8px;">近七日入库数量</div>
-                <div style="font-size:24px; font-weight:bold; color:#2d8cf0;" id="log_out">0</div>
+                <div style="font-size:24px; font-weight:bold; color:#2d8cf0;" id="log_out">{{$inboundsDays->sum('quantity')}}</div>
             </div>
 
             {{-- 卡片2 --}}
-            <div style="background:#fff; border-radius:8px; padding:20px; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
-                <div style="font-size:14px; color:#666; margin-bottom:8px;">昨日生产成材</div>
-                <div style="font-size:24px; font-weight:bold; color:#f56c6c;">0 m³</div>
-            </div>
+{{--            <div style="background:#fff; border-radius:8px; padding:20px; box-shadow:0 2px 5px rgba(0,0,0,0.05);">--}}
+{{--                <div style="font-size:14px; color:#666; margin-bottom:8px;">昨日生产成材</div>--}}
+{{--                <div style="font-size:24px; font-weight:bold; color:#f56c6c;">0 m³</div>--}}
+{{--            </div>--}}
 
             {{-- 卡片3 --}}
             <div style="background:#fff; border-radius:8px; padding:20px; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
                 <div style="font-size:14px; color:#666; margin-bottom:8px;">近七日帽子出库数量</div>
-                <div style="font-size:24px; font-weight:bold; color:#e6a23c;">0</div>
+                <div style="font-size:24px; font-weight:bold; color:#e6a23c;">{{$outboundsDays->sum('quantity')}}</div>
             </div>
 
-            {{-- 卡片4 --}}
-            <div style="background:#fff; border-radius:8px; padding:20px; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
-                <div style="font-size:14px; color:#666; margin-bottom:8px;">昨日综合出材率</div>
-                <div style="font-size:24px; font-weight:bold; color:#67c23a;">0%</div>
-            </div>
+{{--            --}}{{-- 卡片4 --}}
+{{--            <div style="background:#fff; border-radius:8px; padding:20px; box-shadow:0 2px 5px rgba(0,0,0,0.05);">--}}
+{{--                <div style="font-size:14px; color:#666; margin-bottom:8px;">昨日综合出材率</div>--}}
+{{--                <div style="font-size:24px; font-weight:bold; color:#67c23a;">0%</div>--}}
+{{--            </div>--}}
 
         </div>
 
@@ -50,24 +50,49 @@
                 <tr style="background:#f8f9fa;">
                     <th style="padding:10px; border:1px solid #eee;">序号</th>
                     <th style="padding:10px; border:1px solid #eee;">客户</th>
-                    <th style="padding:10px; border:1px solid #eee;">类目</th>
-                    <th style="padding:10px; border:1px solid #eee;">数量</th>
-                    <th style="padding:10px; border:1px solid #eee;">金额</th>
+                    <th style="padding:10px; border:1px solid #eee;">出库数量</th>
+                    <th style="padding:10px; border:1px solid #eee;">出库金额</th>
                 </tr>
                 </thead>
                 <tbody>
-{{--                @foreach($outbound_list as $k => $vo)--}}
-{{--                    <tr>--}}
-{{--                        <td style="padding:10px; border:1px solid #eee;">{{ $k+1 }}</td>--}}
-{{--                        <td style="padding:10px; border:1px solid #eee;">{{ $vo['custom_name'] ?? '' }}</td>--}}
-{{--                        <td style="padding:10px; border:1px solid #eee;">{{ $vo['products_category_name'] ?? '' }}</td>--}}
-{{--                        <td style="padding:10px; border:1px solid #eee;">{{ $vo['sum_outbound_number'] ?? 0 }}</td>--}}
-{{--                        <td style="padding:10px; border:1px solid #eee;">{{ $vo['currency_icon'] ?? '' }} {{ $vo['sum_money'] ?? 0 }}</td>--}}
-{{--                    </tr>--}}
-{{--                @endforeach--}}
+                @foreach($outbounds as $k => $vo)
+                    <tr>
+                        <td style="padding:10px; border:1px solid #eee;">{{ $k+1 }}</td>
+                        <td style="padding:10px; border:1px solid #eee;">{{ $vo->customer->name ?? '' }}</td>
+                        <td style="padding:10px; border:1px solid #eee;">{{ $vo->quantity ?? 0 }}</td>
+                        <td style="padding:10px; border:1px solid #eee;">{{ $vo->symbol ?? '' }} {{ $vo->amount ?? 0 }}</td>
+                    </tr>
+                @endforeach
                 </tbody>
             </table>
         </div>
 
     </div>
+@endsection
+@section('script')
+    <script>
+        $(function () {
+            $('.selectpicker').selectpicker();
+
+            $("#start_date").datepicker({
+                maxDate: '+0y +0m +0d',
+                onSelect: function (dateText, inst) {
+                    $("#end_date").datepicker("option", "minDate", dateText);
+                }
+            });
+            $("#end_date").datepicker({
+                maxDate: '+0y +0m +0d',
+                onSelect: function (dateText, inst) {
+                    $("#start_date").datepicker("option", "maxDate", dateText);
+                }
+            });
+
+            $('#R').click(function (e) {
+                e.preventDefault();
+                $('#search input[type="text"]').val('');
+                $('.selectpicker').selectpicker('deselectAll').selectpicker('refresh');
+                window.location.href = "{{ route('admin.outbounds.logistics.index') }}";
+            });
+        });
+    </script>
 @endsection

@@ -34,6 +34,9 @@
             <span class="glyphicon glyphicon-pencil"></span>
             <span class="panel-tit">入库详情</span>
         </div>
+        <button type="button" class="btn btn-default btn-sm" style="margin-right:10px;" onclick="history.go(-1);">
+            <span class="glyphicon glyphicon-arrow-left"></span> 返回
+        </button>
         <div class="panel-body navbar-form">
             <form id="order" onkeydown="if(event.keyCode==13)return false;">
 

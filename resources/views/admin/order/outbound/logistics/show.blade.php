@@ -15,10 +15,12 @@
 @section('content')
     <div class="panel panel-default">
         <div class="panel-heading">
-            <span class="glyphicon glyphicon-pencil"></span>
-            <span class="panel-tit">出库资料</span>
+            <span class="glyphicon glyphicon-bell"></span>
+            <span class="panel-tit">物流资料</span>
         </div>
-
+        <button type="button" class="btn btn-default btn-sm" style="margin-right:10px;" onclick="history.go(-1);">
+            <span class="glyphicon glyphicon-arrow-left"></span> 返回
+        </button>
         <div class="panel-body navbar-form">
             <table id="dialog_radius" class="table table-bordered table-condensed table-hover table-striped" style="margin-top:2em;">
                 <tr>
@@ -64,10 +66,10 @@
                             $total_gross_weight += bcmul($item->carton_qty,$item->gross_weight,2);
                             $total_net_weight += bcmul($item->carton_qty,$item->net_weight,2);
                         }
-                        $rowspanShippingMark = $firstShippingMark ? $indexRowspan['shipping_mark_text'][$index] : 0;
+                        $rowspanShippingMark = $firstShippingMark ? $indexRowspan['shipping_mark_text'][$index]['span'] : 0;
 
                         $firstGoodsId = array_key_exists($index, $indexRowspan['goods_id'] ?? []);
-                        $rowspanGoodsId = $firstGoodsId ? $indexRowspan['goods_id'][$index] : 0;
+                        $rowspanGoodsId = $firstGoodsId ? $indexRowspan['goods_id'][$index]['span'] : 0;
                     @endphp
 
                     <tr class="text-center">
@@ -168,14 +170,54 @@
                 <tfoot>
                 <tr>
                     <td colspan="22">
-                        <form method="post" action="__URL__/excel_logistics_info">
-                            <input type="hidden" name="logistics_order_number" value="" id="excel_order_number">
-                            <input type="button" class="btn btn-success btn-sm fix-right-btn" value="生成表格" id="excel_order_info">
-                        </form>
+                        <button type="button"
+                                class="btn btn-success btn-sm fix-right-btn"
+                                id="excel_order_info">
+                            生成表格
+                        </button>
+                        <input type="hidden" id="excel_params" value="{{$jsonParams}}">
                     </td>
                 </tr>
                 </tfoot>
             </table>
         </div>
     </div>
+@endsection
+@section('script')
+    <script>
+        $(function(){
+            // 生成表格 - AJAX提交
+            $("#excel_order_info").click(function(){
+                let $btn = $(this);
+
+                // 防重复提交
+                if($btn.is(':disabled')) return;
+
+                $btn.prop('disabled', true).text('提交中...');
+
+                $.ajax({
+                    url: "{{ route('admin.outbounds.logistics.excel') }}",
+                    type: "POST",
+                    data: {
+                        _token: "{{ csrf_token() }}",
+                        excel_params: $("#excel_params").val()
+                    },
+                    dataType: "json",
+                    success: function(res){
+                        if(res.code === 200){
+                            alert('已提交后台生成，请等待消息通知～');
+                            $btn.text('生成表格').prop('disabled', false);
+                        }else{
+                            alert(res.msg || '提交失败');
+                            $btn.text('生成表格').prop('disabled', false);
+                        }
+                    },
+                    error: function(){
+                        alert('服务器异常，请重试');
+                        $btn.text('生成表格').prop('disabled', false);
+                    }
+                });
+            });
+        });
+    </script>
 @endsection

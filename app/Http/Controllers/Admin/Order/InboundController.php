@@ -14,15 +14,12 @@ use Illuminate\Http\Request;
 
 class InboundController extends Controller
 {
-    protected $inboundService;
-    public function __construct(InboundService $inboundService)
+    public function __construct(protected InboundService $inboundService)
     {
         $this->middleware('permission:admin.inbounds.index')->only('index');
         $this->middleware('permission:admin.inbounds.store')->only('create', 'store');
         $this->middleware('permission:admin.inbounds.update')->only('edit', 'update','status','star');
         $this->middleware('permission:admin.inbounds.destroy')->only('destroy','batchDestroy');
-        $this->inboundService = $inboundService;
-
     }
 
     public function index(Request $request)
@@ -89,42 +86,6 @@ class InboundController extends Controller
         return response()->json([
             'code' => 200,
             'msg' => '删除成功',
-        ]);
-    }
-
-    public function status(Request $request , Order $order)
-    {
-        $request->validate(['status'=>['required','integer','between:0,3']]);
-        $order = $this->orderService->changeStatus($order, $request->status);
-        return response()->json([
-            'code'=>200,
-            'status'=>$order->status,
-            'msg' => '状态修改成功',
-        ]);
-    }
-
-    public function star(Request $request , Order $order)
-    {
-        $request->validate(['star'=>['required','integer','between:0,1']]);
-        $order = $this->orderService->changeStar($order, $request->star);
-        return response()->json([
-            'code'=>200,
-            'star'=>$order->is_star,
-            'msg' => '状态修改成功',
-        ]);
-    }
-
-    public function uploadExcel(Request $request)
-    {
-        $file = $request->file('file');
-        $uploadResult = $this->orderService->uploadExcel($file);
-        return response()->json([
-            'code' => 200,
-            'msg' => '上传成功',
-            'data' => [
-                'id' => $uploadResult['id'],
-                'name' => $uploadResult['name']
-            ]
         ]);
     }
 }

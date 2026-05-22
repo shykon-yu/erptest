@@ -316,4 +316,29 @@ class InboundService extends BaseService{
             throw new \Exception('删除失败，'.$e->getMessage(), $e->getCode() ?: 500);
         }
     }
+
+    //获取Info页面数据
+    public function getInboundsInfoList($params)
+    {
+        $inbounds = $this->getModelClass()::query()
+            ->selectRaw('
+        inbounds.customer_id,
+        ANY_VALUE(c.symbol) as symbol,
+        IFNULL(SUM(i.quantity), 0) as quantity,
+        IFNULL(SUM(i.amount), 0) as amount
+    ')
+            ->when(!empty($params['start_date']), function ($q) use ($params) {
+                $q->where('inbounds.inbound_at', '>=', $params['start_date']);
+            }, function ($q) {
+                $q->where('inbounds.inbound_at', '>=', today()->subMonths(8));
+            })
+            ->when(!empty($params['end_date']), function ($q) use ($params) {
+                $q->where('inbounds.inbound_at', '<=', $params['end_date']);
+            })
+            ->leftJoin('inbound_items as i', 'i.inbound_id', '=', 'inbounds.id')
+            ->leftJoin('currencies as c', 'c.id', '=', 'i.currency_id')
+            ->groupBy('inbounds.customer_id')
+            ->get();
+        return $inbounds;
+    }
 }

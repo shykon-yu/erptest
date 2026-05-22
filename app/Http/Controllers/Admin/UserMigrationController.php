@@ -21,9 +21,25 @@ class UserMigrationController extends Controller
     //将老users数据表修改成新表样式集合，存入users表里
     public function migrate()
     {
-        $this->fillShipping();
+        $this->updateImage();
     }
 
+    public function updateImage()
+    {
+        try{
+            $goods = Goods::all();
+            DB::beginTransaction();
+            foreach ($goods as $good) {
+                if(!$good->thumb_image){continue;}
+                $good->thumb_image = lcfirst($good->thumb_image);
+                $good->main_image = lcfirst($good->main_image);
+                $good->save();
+            }
+            DB::commit();
+        }catch(\Exception $e){
+            DB::rollBack();
+        }
+    }
 
     public function fillShipping()
     {

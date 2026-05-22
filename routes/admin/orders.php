@@ -19,5 +19,6 @@ Route::resource('inbounds', InboundController::class);
 //出库
 Route::get('outbounds/logistics/index',[OutboundController::class,'logisticsIndex'])->name('outbounds.logistics.index');
 Route::get('outbounds/logistics/show/{outbound_at}/{customer_id}/{clearance_id}/{payment_id}',[OutboundController::class,'logisticsShow'])->name('outbounds.logistics.show');
+Route::post('outbounds/logistics/excel',[OutboundController::class,'logisticsExcel'])->name('outbounds.logistics.excel');
 Route::get('outbounds/items',[OutboundController::class,'items'])->name('outbounds.items');
 Route::resource('outbounds', OutboundController::class);

@@ -56,4 +56,9 @@ Route::resource('payments',PaymentController::class);
 
 //通知
 Route::get('notifications/index', [NotificationController::class, 'index'])->name('notifications.index');
-Route::get('notifications/show/{id}/{type}', [NotificationController::class, 'show'])->name('notifications.show');
+Route::post('notifications/read_all', [NotificationController::class, 'readAll'])->name('notifications.read.all');
+Route::DELETE('notifications/destroy', [NotificationController::class, 'destroy'])->name('notifications.destroy');
+Route::DELETE('notifications/batch_destroy', [NotificationController::class, 'batchDestroy'])->name('notifications.batch.destroy');
+Route::post('notifications/batch_read', [NotificationController::class, 'batchRead'])->name('notifications.batch.read');
+Route::get('notifications/show/{id}', [NotificationController::class, 'show'])->name('notifications.show');
+Route::post('notifications/ajax_read', [NotificationController::class, 'ajaxRead'])->name('notifications.ajaxRead');

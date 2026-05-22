@@ -8,8 +8,13 @@ use App\Services\Admin\Goods\GoodsSeasonService;
 use App\Services\Admin\Goods\GoodsCategoryService;
 use App\Services\Admin\Goods\GoodsService;
 use Illuminate\Support\Facades\Auth;
-class ViewDataService
+class ViewDataService extends BaseService
 {
+    public function getCacheAll()
+    {
+        // TODO: Implement getCacheAll() method.
+    }
+
     /**
      * 获取所有全局共用下拉数据
      * 给 ViewComposer 专用
@@ -35,7 +40,8 @@ class ViewDataService
     // 获取部门
     public function getDepartments()
     {
-        return app(DepartmentService::class)->getCacheAll();
+        //return app(DepartmentService::class)->getCacheAll();
+        return DepartmentService::instance()->getCacheAll();
     }
 
     public function getDepartmentsAuth()

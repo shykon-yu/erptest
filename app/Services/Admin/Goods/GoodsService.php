@@ -340,7 +340,7 @@ class GoodsService extends BaseService{
                             ->orWhere('goods.name', 'like', '%'.$params['keyword'].'%');
                     });
                 })
-                ->select(['goods.id', 'goods.customer_sku', 'goods.name']) // 只查需要的字段
+                ->select(['goods.id', 'goods.customer_sku', 'goods.name'])
                 ->orderBy('goods.is_star', 'desc')
                 ->orderBy('gs.is_current', 'desc')
                 ->orderBy('gs.year', 'desc')

@@ -17,14 +17,31 @@ class OutboundItem extends Base
         'carton_qty','unit_carton_qty','carton_length','carton_width','carton_height','cbm','currency_id' ,'quantity', 'price', 'amount',
         'craft_method_id','gross_weight','net_weight','status', 'remark',];
     protected $dates = ['deleted_at'];
+
+    /**
+     * 部门数据权限查询作用域
+     *
+     * 功能：对当前模型进行部门数据权限隔离
+     * 规则：
+     * 1. 超级管理员（ID=1）不做任何部门限制，可查看所有数据
+     * 2. 已登录普通用户：仅能查看所属部门下的数据
+     * 3. 未登录用户：无任何数据权限
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query 查询构造器
+     * @return \Illuminate\Database\Eloquent\Builder|null
+     */
     public function scopeDepartmentAuth($query)
     {
+        // 先判断是否登录，没登录直接不走权限（队列用）
+        if (!Auth::check()) {
+            return $query;
+        }
         // 防止未登录报错，同时获取用户部门ID数组
         $deptIds = Auth::check() ? Auth::user()->getDeptIdArray() : [];
         if (Auth::user()->id === 1) {
             return;
         }
-        return $query->whereHas('order', function ($query) use ($deptIds) {
+        return $query->whereHas('outbound', function ($query) use ($deptIds) {
             $query->whereIn('department_id', $deptIds);
         });
     }
