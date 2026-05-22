@@ -1,66 +1,89 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+物流出库 Excel 导出模块重构说明
+项目概述
+基于原有 PHPExcel 旧版导出逻辑，重构为Maatwebsite/Excel 3.x标准化导出架构，保留全部原有业务字段、样式格式、合并规则、求和公式与打印效果，兼容原有物流出库单业务数据，实现代码解耦、样式复用、维护性提升。
+技术栈
+导出组件：maatwebsite/excel
+底层驱动：PhpSpreadsheet
+架构模式：抽象基类 + 子类业务实现
+原有依赖：废弃老旧 PHPExcel，统一新版 API
+重构前后对比
+表格
+项目	老项目	重构后新版
+代码结构	业务、样式、表头、数据混写	抽象基类封装通用能力，子类仅实现业务
+样式管理	零散硬编码样式	样式方法剥离封装，统一字体 / 边框 / 配色
+单元格合并	数组拼接行列合并	预存跨行下标，统一批量合并
+金额求和	原生拼接 SUM 公式	自动计算首尾行号，公式自动生成
+扩展性	新增表单需全量复制代码	新增单据仅继承基类，实现抽象方法即可
+数值格式	全局统一设置	按列单独配置货币、小数、箱数格式
+目录结构
+plaintext
+app/Exports
+├── BaseExport.php      # 导出抽象基类（通用方法、样式、工具函数）
+└── LogisticsExport.php # 物流出库单业务导出实现类
+基类 BaseExport 核心能力
+基础导出约束
+统一实现导出必用接口：数据集合、表头、映射、样式、起始行
+构造器统一注入数据集、跨行合并下标参数
+通用工具方法
+intToColumn：数字转 Excel 列字母
+getLastColumnLetter：自动获取最大列，适配动态列数
+通用样式封装
+默认边框统一配置
+标题字体样式公共方法，全局统一风格
+抽象约束方法
+强制子类定义单据标题、表头结构、行数据映射、数据起始行
+业务类 LogisticsExport 业务逻辑
+1. 表头结构
+   两行表头布局
+   第一行：单据总标题
+   第二行：业务字段表头，与老项目字段顺序完全对齐
+2. 数据映射规则
+   严格沿用原有出库单业务字段：
+   唛头、产品图片、品名、LOGO、单价、单箱数量、总箱数、出货数量、金额、外箱尺寸、体积、颜色、材质、工序、归属唛头、负责人、单箱毛净重、合计毛净重
+3. 样式还原（1:1 复刻老项目）
+   全局单元格：水平垂直居中、细边框
+   标题行：22 号加粗韩文字体、整行合并、居中展示
+   表头行：浅蓝色背景、12 号加粗字体、固定行高
+   数据行：区分数字 / 文本 / 金额字体，长文本自动换行
+   图片单元格：保留原图尺寸、偏移位置、行高适配
+   合计行：橙黄色背景加粗字体，汇总数据求和
+4. 数值格式规则
+   单价 / 金额：美元货币格式，单元格纯数字可正常 SUM 求和
+   箱数 / 数量：带单位自定义数值格式
+   尺寸 / 体积 / 重量：保留对应小数位数
+5. 单元格合并规则
+   同唛头跨行合并
+   同产品信息跨行合并
+   与老项目合并范围、合并逻辑完全一致
+6. 合计统计
+   自动计算数据首尾行，生成 SUM 汇总公式，统计箱数、数量、金额、体积、毛净重总计
+   调用示例
+   php
+   运行
+   // 组装数据集、跨行合并下标
+   $items = OutboundModel::where(...)->get();
+   $rowspanData = [
+   'shipping_mark_text' => [],
+   'goods_id' => []
+   ];
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
-
-## About Laravel
-
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
-
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 2000 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-## Laravel Sponsors
-
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
-
-### Premium Partners
-
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[OP.GG](https://op.gg)**
-- **[WebReinvent](https://webreinvent.com/?utm_source=laravel&utm_medium=github&utm_campaign=patreon-sponsors)**
-- **[Lendio](https://lendio.com)**
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+// 实例化导出类
+$export = new LogisticsExport($items, $rowspanData);
+// 下载导出
+return Excel::download($export, '物流出库单.xlsx');
+兼容保障
+导出 Excel 视觉样式、列宽、行高、配色、字体与旧版无差异
+业务字段、数据计算逻辑、合并规则完全沿用原有逻辑
+金额纯数值存储，Excel 货币样式展示，求和公式正常生效
+图片插入位置、尺寸、排版保持旧版效果
+优化亮点
+解耦分层：通用逻辑下沉基类，业务逻辑独立拆分
+样式复用：字体、边框、配色统一管理，修改一处全局生效
+易维护扩展：新增单据快速继承，无需重复编写基础导出代码
+规避硬编码：列号、行号自动计算，减少手写行列字母报错
+修复旧问题：解决字符串货币符号导致求和失效问题
+注意事项
+图片路径沿用老项目 ./Public/ 目录，路径变更同步修改配置
+跨行合并下标数据需业务层提前组装传入
+数据库字段关联关系与原有业务保持一致
+导出内存可根据业务数据量按需调整 PHP 配置
