@@ -7,7 +7,6 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 
 class BaseRequest extends FormRequest
 {
-    // 👇 只写一次！
     protected function failedValidation(Validator $validator)
     {
         throw new HttpResponseException(

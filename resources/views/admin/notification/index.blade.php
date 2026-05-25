@@ -54,13 +54,21 @@
                         </td>
                         <td>{{ $vo->created_at->format('Y-m-d H:i') }}</td>
                         <td>
-                            <a href="javascript:;"
-                               class="text-info m-r-1 view-notification"
-                               data-id="{{ $vo->id }}"
-                               data-type="{{ $data['type'] }}"
-                               data-path="{{ $data['path'] ?? '' }}">
-                                <span class="glyphicon glyphicon-eye-open"></span> 查看
-                            </a>
+                            @if($data['type'] === 'logistics' && !empty($data['path']))
+                                {{-- 物流单 → 直接下载 --}}
+                                <a href="{{ url($data['path']) }}"
+                                   class="text-info m-r-1"
+                                   target="_blank"
+                                   download>
+                                    <span class="glyphicon glyphicon-eye-open"></span> 查看
+                                </a>
+                            @else
+                                {{-- 普通通知 → 跳详情页 --}}
+                                <a href="{{ url('admin/notifications/show/'.$vo->id) }}"
+                                   class="text-info m-r-1">
+                                    <span class="glyphicon glyphicon-eye-open"></span> 查看
+                                </a>
+                            @endif
 
                             <a href="javascript:;" class="delete del_notification" data-id="{{ $vo->id }}">
                                 <span class="glyphicon glyphicon-remove"></span> 删除
@@ -103,7 +111,8 @@
                 let id = $this.data("id");
                 let type = $this.data("type");
                 let path = $this.data("path");
-
+                const baseUrl = "{{ url('/') }}";
+                const fullUrl = baseUrl + path;
                 $.ajax({
                     url: "{{ route('admin.notifications.ajaxRead') }}",
                     type: "POST",
@@ -121,7 +130,7 @@
                             $tr.css('background', '');
 
                             if (type === 'logistics' && path) {
-                                window.open(path, '_blank');
+                                window.open(fullUrl, '_blank');
                             } else {
                                 window.location.href = "{{ url('admin/notifications/show') }}/" + id;
                             }

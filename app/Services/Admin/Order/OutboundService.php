@@ -22,7 +22,6 @@ class OutboundService extends BaseService{
     public function getOutboundsList($params,$isLogistics = false)
     {
         $query = $this->modelClass::query()
-            ->has('items')
             ->when(!empty($params['outbound_code']), function ($q) use ($params) {
                 $q->where('outbounds.outbound_code', 'like', '%' . trim($params['outbound_code']) . '%');
             })
@@ -68,6 +67,7 @@ class OutboundService extends BaseService{
                     'items.goods', 'items.sku'
                 ]);
             }
+            //dd($query->toSql());
             return $query->paginate($this->getPerPage());
     }
 
@@ -135,6 +135,7 @@ class OutboundService extends BaseService{
             ->orderBy('goods_id')
             ->orderBy('price')
             ->get();
+
         $groupItems = $sortedItems->groupBy(fn($item) =>
             $item->shipping_mark.'-'.$item->carton_no_start.'-'.$item->carton_no_end.'-'.$item->goods_id.'-'.$item->price
         )->values()->map(function ($items) {

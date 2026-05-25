@@ -146,7 +146,7 @@ class OutboundController extends Controller
             'msg' => '已提交后台生成，完成后将发送消息通知'
         ]);
 
-        //$excel = app(Excel::class);
+//        $excel = app(Excel::class);
 //        return $excel->download(
 //            new LogisticsExport($items, $indexRowspan),
 //            "物流单_".date('YmdHis').".xlsx"

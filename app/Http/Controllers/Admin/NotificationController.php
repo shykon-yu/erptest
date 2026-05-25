@@ -24,7 +24,6 @@ class NotificationController extends Controller
 //            $notification->markAsRead();
 //        }
 
-
         // 如果是物流报表，直接返回下载地址
         if ($notification->data['type'] === 'logistics') {
             $path = $notification->data['path'] ?? '';

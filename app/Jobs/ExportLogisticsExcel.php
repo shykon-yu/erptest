@@ -59,7 +59,7 @@ class ExportLogisticsExcel implements ShouldQueue
 
         $content = app('excel')->raw(
             new LogisticsExport($items, $indexRowspan),
-            \Maatwebsite\Excel\Excel::XLSX  // 这里只需要格式！
+            \Maatwebsite\Excel\Excel::XLSX
         );
         File::put($absolutePath, $content);
 
