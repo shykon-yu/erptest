@@ -9,6 +9,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use App\Http\Resources\UserResource;
+use Illuminate\Support\Facades\Hash;
 
 class UserController extends BaseController
 {
@@ -25,8 +26,8 @@ class UserController extends BaseController
         $user = User::create([
             'username'=>$request->username,
             'name' => $request->name,
-            'phone_number'=>$verifyData['phone_number'],
-            'password'=>$request->password
+            'phone_number'=>$verifyData['phoneNumber'],
+            'password'=>Hash::make($request->password),
         ]);
 
         Cache::forget($cacheKey);

@@ -17,7 +17,7 @@ class VerificationCodeController extends BaseController
         $phoneNumber = $validated['phone_number'];
         $code = str_pad(random_int(1,9999),4,0,STR_PAD_LEFT);
 
-        if( !app()->environment() == 'production' ){
+        if( app()->environment() != 'production' ){
             $code = '8888';
         }else{
             //        try {

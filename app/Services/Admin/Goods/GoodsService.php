@@ -134,6 +134,7 @@ class GoodsService extends BaseService{
     public function store(array $data):bool
     {
         $data = $this->cleakkeys($data);//清洗数据
+
         [$data,$componentArray,$colorArray] = $this->separateData($data);//分离数据
         try {
             DB::beginTransaction();
@@ -141,14 +142,14 @@ class GoodsService extends BaseService{
             $goods = $this->getModelClass()::create($data);
 
             // 同步成分
-            if (!empty($componentArray)) {
+            if (empty($componentArray)) {
                 throw new \Exception('至少有一种成分',429);
             }
             $syncData = $this->syncComponentsData($componentArray);
             $goods->components()->sync($syncData);
 
             // 保存SKU（颜色）
-            if (!empty($colorArray)) {
+            if (empty($colorArray)) {
                 throw new \Exception('至少有一种颜色',429);
             }
             $this->createColors($colorArray,$goods);
