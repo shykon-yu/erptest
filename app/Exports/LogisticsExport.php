@@ -200,16 +200,18 @@ class LogisticsExport extends BaseExport
             if( array_key_exists($index, $this->indexRowspan['goods_id']) ) {
                 // 图片插入（사진列，B列）
                 if (!empty($item->goods->thumb_image)) {
-                    $drawing = new Drawing();
-                    $drawing->setPath(public_path($item->goods->thumb_image));
-                    $drawing->setHeight(110);
-                    $drawing->setCoordinates("B{$currentRow}");
-                    $drawing->setOffsetX(12);
-                    $drawing->setOffsetY(12);
-                    $drawing->setWorksheet($sheet);
-                    $sheet->getRowDimension($currentRow)->setRowHeight(120); // 图片行高
-                    unset($drawing);
-
+                    $imagePath = public_path($item->goods->thumb_image);
+                    if( file_exists($imagePath) ) {
+                        $drawing = new Drawing();
+                        $drawing->setPath($imagePath);
+                        $drawing->setHeight(110);
+                        $drawing->setCoordinates("B{$currentRow}");
+                        $drawing->setOffsetX(12);
+                        $drawing->setOffsetY(12);
+                        $drawing->setWorksheet($sheet);
+                        $sheet->getRowDimension($currentRow)->setRowHeight(120); // 图片行高
+                        unset($drawing);
+                    }
                 }
                 $start = $this->dataStartRow + $this->indexRowspan['goods_id'][$index]['start'];
                 $end = $this->dataStartRow + $this->indexRowspan['goods_id'][$index]['end'];

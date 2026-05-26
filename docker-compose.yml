@@ -1,0 +1,110 @@
+services:
+  # PHP-FPM 应用容器
+  app:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    container_name: laravel9-app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+      - ./docker/php/php.ini:/usr/local/etc/php/conf.d/custom.ini
+      - /var/www/html/vendor  # 匿名卷忽略本地vendor，避免覆盖
+      - /var/www/html/node_modules
+    environment:
+      - TZ=Asia/Shanghai
+      - COMPOSER_ALLOW_SUPERUSER=1
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - laravel-net
+    labels:
+      dev.orbstack.domains: erp.test  # Orbstack 自动域名
+
+  # Nginx 反向代理容器
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: laravel9-nginx
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-80}:80"
+      - "${VITE_PORT:-5173}:5173"
+    volumes:
+      - ./:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - app
+    networks:
+      - laravel-net
+
+  # MySQL 8.0（注意：不用8.4，太新，公司都用8.0 LTS）
+  mysql:
+    image: mysql:8.0.36
+    container_name: laravel9-mysql
+    restart: unless-stopped
+    ports:
+      - "${FORWARD_DB_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-root123456}"
+      MYSQL_DATABASE: "${DB_DATABASE:-laravel}"
+      MYSQL_USER: "${DB_USERNAME:-laravel}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:-laravel123}"
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    networks:
+      - laravel-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD:-root123456}"]
+      retries: 3
+      timeout: 5s
+      interval: 10s
+
+  # Redis 7（Laravel 缓存/队列标配）
+  redis:
+    image: redis:7.2-alpine
+    container_name: laravel9-redis
+    restart: unless-stopped
+    ports:
+      - "${FORWARD_REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - laravel-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      retries: 3
+      timeout: 5s
+
+    # 可选：数据库管理工具（开发必备）
+#  phpmyadmin:
+#      image: phpmyadmin:5.2.1-alpine
+#      container_name: laravel9-phpmyadmin
+#      restart: unless-stopped
+#      ports:
+#          - "8080:80"
+#      environment:
+#          PMA_HOST: mysql
+#          PMA_USER: root
+#          PMA_PASSWORD: "${DB_ROOT_PASSWORD:-root123456}"
+#      depends_on:
+#          mysql:
+#              condition: service_healthy
+#      networks:
+#          - laravel-net
+
+networks:
+  laravel-net:
+    driver: bridge
+
+volumes:
+  mysql-data:
+    driver: local
+  redis-data:
+    driver: local
